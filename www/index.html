@@ -1,0 +1,232 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>Учет отгрузки</title>
+<style>
+* { box-sizing: border-box; touch-action: manipulation; user-select: none; }
+body { font-family: sans-serif; background: #1e272e; color: #f5f6fa; margin: 0; padding: 6px; }
+.top-bar { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 8px; gap: 6px; }
+.top-bar h2 { margin: 0; font-size: 16px; color: #dcdde1; flex: 1; }
+.btn-gear { background: #353b48; color: #fbc531; border: 1px solid #485460; border-radius: 6px; padding: 6px 10px; font-size: 14px; font-weight: bold; cursor: pointer; }
+.settings-panel { display: none; background: #2f3640; border: 1px solid #0097e6; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+.settings-panel.open { display: block; }
+.set-row { margin-bottom: 8px; }
+.set-row label { display: block; font-size: 12px; color: #dcdde1; margin-bottom: 4px; font-weight: bold; }
+.set-row select, .set-row input { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #7f8fa6; background: #1e272e; color: #fff; font-size: 14px; user-select: text; }
+.names-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.btn-apply { width: 100%; background: #0097e6; color: #fff; border: none; border-radius: 6px; padding: 10px; font-weight: bold; font-size: 14px; margin-top: 6px; cursor: pointer; }
+.table-scroll { width: 100%; overflow-x: auto; border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; background: #2f3640; table-layout: fixed; }
+th, td { border: 1px solid #485460; padding: 5px 3px; vertical-align: top; }
+th { background: #192a56; color: #fff; font-size: 12px; text-align: center; padding: 8px 2px; word-wrap: break-word; }
+.time-col { font-weight: bold; font-size: 11px; text-align: center; vertical-align: middle; width: 66px; }
+.row-sum-col { font-weight: bold; font-size: 16px; text-align: center; vertical-align: middle; color: #fbc531; background: #252b33; width: 44px; }
+.bunker-col { min-width: 112px; }
+.cell-wrap { display: flex; flex-direction: column; justify-content: space-between; min-height: 66px; gap: 4px; }
+.cell-header { font-size: 11px; color: #fbc531; font-weight: bold; text-align: right; border-bottom: 1px dashed #485460; padding-bottom: 2px; }
+.dots-area { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; min-height: 20px; }
+.dot-badge { display: inline-flex; align-items: center; gap: 3px; background: #353b48; border: 1px solid #4cd137; border-radius: 10px; padding: 2px 5px; font-size: 11px; font-weight: bold; cursor: pointer; }
+.dot-circle { width: 7px; height: 7px; background: #4cd137; border-radius: 50%; display: inline-block; }
+.btn-group { display: flex; gap: 3px; width: 100%; }
+.btn-add { flex: 3; background: #44bd32; color: white; border: none; border-radius: 5px; font-size: 18px; font-weight: bold; padding: 6px 0; cursor: pointer; }
+.btn-undo { flex: 1; background: #e84118; color: white; border: none; border-radius: 5px; font-size: 18px; font-weight: bold; padding: 6px 0; cursor: pointer; }
+.total-row td { background: #273c75; font-weight: bold; font-size: 14px; text-align: center; vertical-align: middle; padding: 8px 2px; }
+.grand-total { margin-top: 10px; padding: 11px; background: #0097e6; color: white; text-align: center; font-size: 17px; font-weight: bold; border-radius: 8px; }
+.actions-row { display: flex; gap: 6px; margin-top: 10px; }
+.btn-copy { flex: 1; padding: 12px 6px; font-size: 14px; font-weight: bold; color: #fff; background: #8c7ae6; border: none; border-radius: 8px; cursor: pointer; }
+.btn-finish { flex: 1; padding: 12px 6px; font-size: 14px; font-weight: bold; color: #fff; background: #c23616; border: none; border-radius: 8px; cursor: pointer; }
+.history-box { margin-top: 14px; background: #2f3640; padding: 10px; border-radius: 8px; font-size: 13px; }
+.history-box h3 { margin: 0 0 8px; font-size: 15px; color: #fbc531; }
+.item-row { border-bottom: 1px solid #485460; padding: 6px 0; line-height: 1.4; }
+</style></head>
+<body>
+<div class="top-bar">
+    <h2 id="title_shift">Отгрузка (20:00 – 08:00)</h2>
+    <button class="btn-gear" onclick="toggleSettings()">⚙️ Настройки</button>
+</div>
+
+<div class="settings-panel" id="settings_panel">
+    <div class="set-row">
+        <label>Рабочая смена:</label>
+        <select id="cfg_shift">
+            <option value="night">Ночная смена (20:00 – 08:00)</option>
+            <option value="day">Дневная смена (08:00 – 20:00)</option>
+        </select>
+    </div>
+    <div class="set-row">
+        <label>Количество бункеров (точек разгрузки):</label>
+        <select id="cfg_count" onchange="renderNameInputs()">
+            <option value="1">1 бункер</option>
+            <option value="2">2 бункера</option>
+            <option value="3">3 бункера</option>
+            <option value="4">4 бункера</option>
+        </select>
+    </div>
+    <div class="set-row">
+        <label>Названия бункеров:</label>
+        <div class="names-grid" id="cfg_names"></div>
+    </div>
+    <button class="btn-apply" onclick="applySettings()">Применить настройки</button>
+</div>
+
+<div class="table-scroll">
+    <table>
+        <thead id="thead"></thead>
+        <tbody id="tbody"></tbody>
+        <tfoot id="tfoot"></tfoot>
+    </table>
+</div>
+
+<div class="grand-total">Всего ездок за смену: <span id="grand">0</span></div>
+
+<div class="actions-row">
+    <button class="btn-copy" onclick="copyReport()">📋 Отчет в буфер</button>
+    <button class="btn-finish" onclick="finishShift()">Завершить смену</button>
+</div>
+
+<div class="history-box" id="hist_box" style="display:none;">
+    <h3>Архив смен:</h3>
+    <div id="hist_list"></div>
+</div>
+<script>
+const SHIFTS = {
+    night: { title: "Отгрузка (20:00 – 08:00)", slots: ["20:00 - 22:00", "22:00 - 00:00", "00:00 - 02:00", "02:00 - 04:00", "04:00 - 06:00", "06:00 - 08:00"] },
+    day:   { title: "Отгрузка (08:00 – 20:00)", slots: ["08:00 - 10:00", "10:00 - 12:00", "12:00 - 14:00", "14:00 - 16:00", "16:00 - 18:00", "18:00 - 20:00"] }
+};
+
+let state = JSON.parse(localStorage.getItem('grunt_pro_v1')) || {
+    shift: 'night',
+    count: 2,
+    names: ['Бункер 1', 'Бункер 2', 'Бункер 3', 'Бункер 4'],
+    data: Array.from({length: 6}, () => [[], [], [], []]),
+    history: []
+};
+
+function save() { localStorage.setItem('grunt_pro_v1', JSON.stringify(state)); render(); }
+
+function nowTime() {
+    const d = new Date();
+    return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+
+function toggleSettings() {
+    const p = document.getElementById('settings_panel');
+    p.classList.toggle('open');
+    if (p.classList.contains('open')) {
+        document.getElementById('cfg_shift').value = state.shift;
+        document.getElementById('cfg_count').value = state.count;
+        renderNameInputs();
+    }
+}
+
+function renderNameInputs() {
+    const cnt = parseInt(document.getElementById('cfg_count').value);
+    const box = document.getElementById('cfg_names');
+    box.innerHTML = '';
+    for (let b = 0; b < cnt; b++) {
+        box.innerHTML += `<input type="text" id="bname_${b}" value="${state.names[b] || 'Бункер '+(b+1)}" placeholder="Бункер ${b+1}">`;
+    }
+}
+
+function applySettings() {
+    state.shift = document.getElementById('cfg_shift').value;
+    state.count = parseInt(document.getElementById('cfg_count').value);
+    for (let b = 0; b < state.count; b++) {
+        const val = document.getElementById('bname_' + b).value.trim();
+        state.names[b] = val || ('Бункер ' + (b + 1));
+    }
+    document.getElementById('settings_panel').classList.remove('open');
+    save();
+}
+
+function addDot(row, b) { state.data[row][b].push(nowTime()); if (navigator.vibrate) navigator.vibrate(40); save(); }
+function undoLast(row, b) { if (state.data[row][b].length) { state.data[row][b].pop(); if (navigator.vibrate) navigator.vibrate([30,30,30]); save(); } }
+function removeDot(row, b, idx, t) { if (confirm('Удалить отгрузку в ' + t + '?')) { state.data[row][b].splice(idx, 1); save(); } }
+
+function buildReportText() {
+    const sh = SHIFTS[state.shift];
+    let lines = [`📊 ${sh.title}`];
+    let totals = Array(state.count).fill(0);
+    for (let r = 0; r < 6; r++) {
+        let rowParts = [];
+        let rowSum = 0;
+        for (let b = 0; b < state.count; b++) {
+            let c = state.data[r][b].length;
+            totals[b] += c; rowSum += c;
+            rowParts.push(`${state.names[b]}: ${c}`);
+        }
+        lines.push(`${sh.slots[r]} | ${rowParts.join(', ')} (Всего: ${rowSum})`);
+    }
+    let grand = totals.reduce((a, c) => a + c, 0);
+    let totStr = totals.map((t, b) => `${state.names[b]}: ${t}`).join(' | ');
+    lines.push(`------------------`);
+    lines.push(`ИТОГО: ${totStr}`);
+    lines.push(`ВСЕГО ЗА СМЕНУ: ${grand}`);
+    return lines.join('\n');
+}
+
+function copyReport() {
+    const txt = buildReportText();
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(txt).then(() => alert('Отчет скопирован! Теперь его можно вставить в WhatsApp, Telegram или SMS.'));
+    } else {
+        prompt('Скопируйте отчет вручную:', txt);
+    }
+}
+
+function finishShift() {
+    if (!confirm('Завершить смену, сохранить итог в архив и очистить таблицу?')) return;
+    let totals = Array(state.count).fill(0);
+    for (let r = 0; r < 6; r++) {
+        for (let b = 0; b < state.count; b++) totals[b] += state.data[r][b].length;
+    }
+    let grand = totals.reduce((a, c) => a + c, 0);
+    let summary = totals.map((t, b) => `${state.names[b]}: ${t}`).join(' | ');
+    const d = new Date();
+    const dt = String(d.getDate()).padStart(2,'0') + '.' + String(d.getMonth()+1).padStart(2,'0') + '.' + d.getFullYear() + ' ' + nowTime();
+    state.history.unshift({ date: dt, shift: state.shift === 'night' ? 'Ночь' : 'День', summary: summary, grand: grand });
+    state.data = Array.from({length: 6}, () => [[], [], [], []]);
+    save();
+}
+
+function render() {
+    const sh = SHIFTS[state.shift];
+    document.getElementById('title_shift').innerText = sh.title;
+    
+    let th = '<tr><th class="time-col">Время</th>';
+    for (let b = 0; b < state.count; b++) th += `<th class="bunker-col">${state.names[b]}</th>`;
+    th += '<th class="row-sum-col">За 2ч</th></tr>';
+    document.getElementById('thead').innerHTML = th;
+
+    const tb = document.getElementById('tbody'); tb.innerHTML = '';
+    let colSums = Array(state.count).fill(0);
+
+    for (let r = 0; r < 6; r++) {
+        let rowSum = 0;
+        let tr = `<tr><td class="time-col">${sh.slots[r]}</td>`;
+        for (let b = 0; b < state.count; b++) {
+            let list = state.data[r][b];
+            let cnt = list.length;
+            colSums[b] += cnt; rowSum += cnt;
+            let dots = list.map((t, idx) => `<span class="dot-badge" onclick="removeDot(${r},${b},${idx},'${t}')"><span class="dot-circle"></span>${t}</span>`).join('');
+            tr += `<td class="bunker-col"><div class="cell-wrap">
+                <div class="cell-header">${state.names[b]}: ${cnt}</div>
+                <div class="dots-area">${dots}</div>
+                <div class="btn-group"><button class="btn-undo" onclick="undoLast(${r},${b})">−</button><button class="btn-add" onclick="addDot(${r},${b})">+</button></div>
+            </div></td>`;
+        }
+        tr += `<td class="row-sum-col">${rowSum}</td></tr>`;
+        tb.innerHTML += tr;
+    }
+
+    let grand = colSums.reduce((a, c) => a + c, 0);
+    let tf = '<tr class="total-row"><td>Итого:</td>';
+    for (let b = 0; b < state.count; b++) tf += `<td>${colSums[b]}</td>`;
+    tf += `<td>${grand}</td></tr>`;
+    document.getElementById('tfoot').innerHTML = tf;
+    document.getElementById('grand').innerText = grand;
+
+    if (state.history.length) {
+        document.getElementById('hist_box').style.display = 'block';
+        document.getElementById('hist_list').innerHTML = state.history.map(h => `<div class="item-row"><b>${h.date} (${h.shift})</b><br>${h.summary} | <b>Всего: ${h.grand}</b></div>`).join('');
+    }
+}
+render();
+</script></body></html>
