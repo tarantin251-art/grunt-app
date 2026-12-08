@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Release APK
 on:
   push:
     branches: [ main ]
@@ -14,14 +14,23 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - run: |
+      - name: Сборка подписанного Release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
           npm install
           npx cap add android
           npx cap sync
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file=release.keystore \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias=gruntkey \
+            -Pandroid.injected.signing.key.password="$KEYSTORE_PASSWORD"
       - uses: actions/upload-artifact@v4
         with:
-          name: otgruzka-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: otgruzka-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
